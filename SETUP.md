@@ -20,7 +20,8 @@ and the camera UDP ports off the public internet. A camera ID is easy to copy.
 2. Extract the ZIP on a computer or clone the repository. Copy the project
    to `/opt/brinno-openwrt` on the router, so `run.sh` is directly inside
    that directory. The runtime needs `app/`, `run.sh` and the settings
-   template. The documentation images in `docs/` can stay on your computer.
+   template. Keep `openwrt/brinno.init` for [service installation](SERVICE.md).
+   The documentation images in `docs/` can stay on your computer.
    Confirm the USB mount with `df -h`; OpenWrt's `/tmp` is RAM-backed.
    Keep the app, settings and photos outside `/www`.
    To verify a complete extraction before copying just the runtime files,
@@ -164,27 +165,11 @@ different camera.
 
 ## Optional OpenWrt startup
 
-After a successful foreground test, stop it. The [procd example](openwrt/brinno.init)
-expects `/opt/brinno-openwrt` on storage mounted **before** service startup.
-Use a subnet or fixed camera address if DHCP leases are unavailable at boot.
-The script skips startup when the installation or settings are missing.
-Nothing installs or enables it automatically.
-
-```sh
-(
-  set -e
-  test ! -e /etc/init.d/brinno
-  test ! -L /etc/init.d/brinno
-  cp /opt/brinno-openwrt/openwrt/brinno.init /etc/init.d/brinno
-  chmod 755 /etc/init.d/brinno
-  /etc/init.d/brinno start
-)
-logread | grep -i brinno
-```
-
-Verify `/health`, camera registration and storage before running
-`/etc/init.d/brinno enable`. To roll back, run `/etc/init.d/brinno stop`
-and `/etc/init.d/brinno disable`. Restore any DNS overrides separately.
+After a successful foreground test, follow the [OpenWrt service guide](SERVICE.md)
+to install `/etc/init.d/brinno` for your app directory. Stop the foreground
+server before starting the service. [Check the process and camera](SERVICE.md#check-the-service)
+before enabling boot startup. For bind errors or boot issues, see
+[service troubleshooting](SERVICE.md#troubleshooting).
 
 ## Troubleshooting
 

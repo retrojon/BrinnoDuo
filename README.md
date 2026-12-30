@@ -5,7 +5,7 @@ OpenWrt router. When someone knocks, the router checks the camera’s SD card
 for a new photo and saves it to persistent storage. You can close the browser
 and still receive the photo in a private Telegram chat if you enable the bot.
 
-**R5** · [Install on OpenWrt](SETUP.md) · [Set up Telegram](TELEGRAM.md) · [UDP protocol](PROTOCOL.md) · [Test results](#tested-on-openwrt)
+**R5** · [Install on OpenWrt](SETUP.md) · [Run as a service](SERVICE.md) · [Set up Telegram](TELEGRAM.md) · [UDP protocol](PROTOCOL.md) · [Test results](#tested-on-openwrt)
 
 ![R5 overview showing a saved knock, live-view control, battery, Telegram status, recent photos and SD card totals](docs/overview.jpg)
 
@@ -63,7 +63,7 @@ Refresh index** once. This gives the first knock a baseline for detecting
 new photos.
 
 Already running an earlier build? See [upgrade and rollback](SETUP.md#upgrade-and-rollback).
-For automatic startup, see the [optional procd service](SETUP.md#optional-openwrt-startup).
+To close SSH and start Brinno at boot, [switch to the OpenWrt service](SERVICE.md).
 
 ## How a knock becomes a photo
 
@@ -117,10 +117,14 @@ high-water mark at the time it was sampled. Memory use can rise under other
 workloads. [Measure RSS on your router](SETUP.md#measure-memory-on-your-router).
 
 The router responded to private bot commands and returned a saved photo.
+After a manual `procd` start on the router, camera check-ins resumed and
+Telegram connected. Boot startup and crash recovery passed in an emulated
+OpenWrt 25.12.2 system. A cold boot with USB storage still needs a hardware test.
+
 The automatic notification path was tested with simulated knocks and a
 local HTTPS test server. A physical knock through to Telegram, peak memory
-during simultaneous live streaming and uploads, long-term battery life and
-procd startup still need hardware verification.
+during simultaneous live streaming and uploads, and long-term battery life
+still need hardware verification.
 
 For diagnostic counters, open **Diagnostics** in the dashboard. For packet
 layouts and replay coverage, see [PROTOCOL.md](PROTOCOL.md).
