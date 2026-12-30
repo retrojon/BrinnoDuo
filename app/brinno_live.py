@@ -8,7 +8,7 @@ import config
 from dashboard import Dashboard, Download
 
 TAIL = b"\x64\x00\x01\x00\x00\x01"
-DISCOVERY = b.binascii.unhexlify("2521000055b40d08")
+DISCOVERY_SERVICE = b.p32(8485)  # Bytes 12-15 vary even for the same camera.
 LIMIT = config.SESSION_SECONDS * 1000
 HEADER = (b"HTTP/1.0 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=brinno\r\n"
           b"Cache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\n"
@@ -284,7 +284,7 @@ class Live(sd.FileMonitor):
             return
         # Discovery precedes registration. TIME33 advertises UDP 39511.
         hello = len(data) == 49 and data[0] & 31 == 1
-        if hello and (b.OBSERVE or local != 2660 or data[8:16] != DISCOVERY
+        if hello and (b.OBSERVE or local != 2660 or data[8:12] != DISCOVERY_SERVICE
                       or data[16:] != sd.CAM + bytes(21)):
             # An unrelated discovery can share an already registered NAT IP.
             self.ignored += 1

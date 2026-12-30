@@ -57,7 +57,18 @@ def run():
     assert target.last is None
     probe.on_packet(target, msg, addr, b.ticks(), 2660)
     assert len(target.last) == 33 and target.last[8:10] == bytes((154, 87))
-    print("PASS: discovery and camera ID filter")
+    # A camera can change the word after the service number between check-ins.
+    changed = msg[:12] + b"\x12\x34\x56\x78" + msg[16:]
+    target.last = None
+    ignored = probe.ignored
+    for bad in (changed[:8] + b.p32(8486) + changed[12:],
+                changed[:10] + b"\x01\x00" + changed[12:],
+                changed[:16] + b"XXXXXXXXXXXX" + changed[28:],
+                changed[:-1] + b"\x01"):
+        probe.on_packet(target, bad, addr, b.ticks(), 2660)
+    probe.on_packet(target, changed, addr, b.ticks(), 39511)
+    assert target.last is None and probe.rx == 1 and probe.ignored == ignored + 5
+    print("PASS: discovery service, camera ID, padding and port filters")
     old_prefix = config.FOLLOW
     # Documentation networks only. Bypass the private-subnet setting check
     # here so none of the test peers collide with real router addresses.
@@ -70,8 +81,9 @@ def run():
         move("198.51.100.255", msg)
         move("198.51.100.21", msg[:16] + b"XXXXXXXXXXXX" + bytes(21))
         assert probe.nt == 1
-        move("198.51.100.21", msg)
-        assert probe.nt == 2
+        move("198.51.100.21", changed)
+        assert probe.nt == 2 and list(probe.receivers) == ["198.51.100.21"]
+        assert len(target.last) == 33 and target.last[8:10] == bytes((154, 87))
         move("198.51.100.77", bytes(184) + sd.CAM + bytes(21))
         assert probe.nt == 3 and probe.na == 2
         assert list(probe.receivers) == ["198.51.100.77"]

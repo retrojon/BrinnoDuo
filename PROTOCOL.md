@@ -111,10 +111,13 @@ fallback builders use independent counters.
 
 ## Discovery, registration and standby
 
-**Discovery49** on UDP 2660: `u32@0` has low bits 1; `u32@4` varies;
-bytes 8–15 are `25 21 00 00 55 b4 0d 08`; bytes 16–27 are the camera
-MAC as 12 uppercase ASCII hexadecimal digits, without colons. Bytes 28–48
-are zero. The server validates the complete signature and ID before replying.
+**Discovery49** on UDP 2660: `(u32@0 & 31) == 1`; `u32@4` varies.
+The service number `u32@8` is `8485` (`25 21 00 00`). Bytes 12–15 varied
+between two captures from the same camera. Their meaning is unknown, so
+the server skips these four bytes when matching discovery. Bytes 16–27
+must match the configured camera MAC as 12 uppercase ASCII hexadecimal
+digits without colons. Bytes 28–48 must all be zero. The source address
+rules above still apply before the server selects a peer or replies.
 
 **TIME33:** the 16-byte header used here is:
 
