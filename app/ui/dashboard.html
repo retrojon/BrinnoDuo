@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Brinno · Camera overview</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/dashboard.css">
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+  <symbol id="overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></symbol>
+  <symbol id="gallery" viewBox="0 0 24 24"><rect x="6" y="3" width="15" height="15" rx="2.6"/><path d="m6 14 4-4 3 3 3-3 5 5M2 7v12a3 3 0 0 0 3 3h12"/><circle cx="15" cy="7" r="1"/></symbol>
+  <symbol id="card" viewBox="0 0 24 24"><path d="M5 21a1 1 0 0 1-1-1V9l6-7h9a1 1 0 0 1 1 1v17a1 1 0 0 1-1 1zM10 7v2m3-4v4m3-4v4"/></symbol>
+  <symbol id="signal" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+  <symbol id="video" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></symbol>
+  <symbol id="battery" viewBox="0 0 24 24"><rect x="2" y="6" width="17" height="12" rx="2"/><path d="M22 10v4m-11-5-3 3h5l-3 3"/></symbol>
+  <symbol id="id" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3m6 4h-2m2 6h-2M9 19v3m6-3v3M3 9h2m-2 6h2"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 7H3c0-1 2-2 2-7m5 10a2.5 2.5 0 0 0 4 0"/></symbol>
+  <symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-4-9 10"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1.5-.8l13 8a1 1 0 0 1 0 1.6l-13 8A1 1 0 0 1 6 20Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  <symbol id="refreshIcon" viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 0 0-15-3L3 9m0-6v6h6M4 15a8.5 8.5 0 0 0 15 3l2-3m0 6v-6h-6"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h6l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+</svg>
+<header>
+  <div class="wrap header">
+    <a class="brand" href="#home"><img alt="" src="/mark.svg" width="36" height="36">Brinno</a>
+    <nav aria-label="Camera">
+      <a href="#home" aria-current="page"><svg><use href="#overview"/></svg>Overview</a>
+      <a href="#knocks"><svg><use href="#gallery"/></svg>Knock gallery</a>
+      <a href="#sd"><svg><use href="#card"/></svg>SD card</a>
+    </nav>
+    <a href="/traffic" class="diagnostics"><svg><use href="#signal"/></svg>Diagnostics</a>
+  </div>
+</header>
+<main class="wrap">
+  <div class="heading row">
+    <div class="row title"><h1 id="heading">Camera overview</h1><span id="online" class="badge">Connecting</span></div>
+    <div class="time"><span id="today"></span><strong id="clockText">--:--:--</strong><span>Local time</span></div>
+  </div>
+  <noscript>Enable JavaScript to use the camera controls.</noscript>
+  <div class="notice" id="notice" role="status" hidden></div>
+  <section id="home" aria-label="Overview">
+    <article class="viewer panel" id="viewer">
+      <div class="picture" id="picture">
+        <div class="placeholder" id="placeholder"><svg><use href="#video"/></svg><span>No saved knock photo</span></div>
+        <img id="poster" alt="Latest saved knock" hidden>
+        <img id="stream" alt="Live camera" hidden>
+        <div class="hud row">
+          <span id="mode"><svg><use href="#photo"/></svg>Saved image</span>
+          <button id="expandBtn" class="glass" title="Expand view" aria-label="Expand view"><svg><use href="#expand"/></svg></button>
+        </div>
+        <div class="caption row">
+          <div><span id="frameLabel">Camera</span><strong id="frameTime"></strong></div>
+          <a id="savePoster" class="glass" download aria-label="Download saved photo" title="Download saved photo" hidden><svg><use href="#download"/></svg></a>
+        </div>
+        <div id="connecting" class="placeholder" hidden><span class="spinner"></span>Waiting for camera…</div>
+      </div>
+      <div class="controls row">
+        <div><h2><svg><use href="#video"/></svg>Live view</h2>
+          <p id="viewNote" role="status">Auto-stop after 60 seconds</p>
+        </div>
+        <button id="toggle" class="primary" disabled><svg><use href="#play"/></svg>Start live view</button>
+      </div>
+    </article>
+    <aside>
+      <article class="panel status">
+        <h2>Camera status</h2>
+        <dl>
+          <div><dt><svg><use href="#battery"/></svg>Battery</dt><dd id="power">—</dd></div>
+          <div><dt><svg><use href="#bell"/></svg>Knock capture</dt><dd id="capture">—</dd></div>
+          <div id="tgRow" hidden><dt><svg><use href="#signal"/></svg>Telegram</dt><dd id="telegram"></dd></div>
+          <div><dt><svg><use href="#clock"/></svg>Last contact</dt><dd id="contact">—</dd></div>
+          <div><dt><svg><use href="#id"/></svg>Camera ID</dt><dd id="camera">—</dd></div>
+        </dl>
+      </article>
+      <article class="panel recent">
+        <div class="row"><h2>Recent knocks</h2><a class="link" href="#knocks">View all<svg><use href="#arrow"/></svg></a></div>
+        <div id="recent"></div>
+      </article>
+      <article class="panel storage">
+        <div class="row"><h2>SD card</h2><a class="link" href="#sd">Browse<svg><use href="#arrow"/></svg></a></div>
+        <div class="totals">
+          <div><span class="tile"><svg><use href="#photo"/></svg></span><div><strong id="total">—</strong><p>Photos</p></div></div>
+          <div><span class="tile"><svg><use href="#folder"/></svg></span><div><strong id="days">—</strong><p>Folders</p></div></div>
+        </div>
+        <p id="lastIndex"></p>
+      </article>
+    </aside>
+  </section>
+  <section id="knocks" hidden aria-label="Knock gallery">
+    <div class="row tools">
+      <p id="galleryNote"></p>
+      <select id="galleryDay" aria-label="Filter knocks by date"><option value="">All dates</option></select>
+    </div>
+    <div id="photos"></div>
+    <button id="more" class="secondary" hidden>Show more</button>
+  </section>
+  <section id="sd" hidden aria-label="SD card">
+    <div class="row tools">
+      <p id="sdNote"></p>
+      <button class="secondary" id="refresh" disabled><svg><use href="#refreshIcon"/></svg>Refresh index</button>
+    </div>
+    <p id="task" role="status" hidden></p>
+    <div class="browser panel">
+      <div class="dates">
+        <h2>Folders</h2><div id="folders"></div>
+        <select id="day" aria-label="Select SD folder"></select>
+      </div>
+      <div class="files">
+        <div class="row filter">
+          <h2 id="chosenDay">Photos</h2>
+          <label class="search"><svg><use href="#search"/></svg><input type="search" id="searchTime" placeholder="Find time, e.g. 01:37" aria-label="Find by time"></label>
+        </div>
+        <p class="hint"><span class="sample"></span> Saved locally. Select any other frame to fetch it from the camera.</p>
+        <div id="bursts"></div>
+      </div>
+    </div>
+  </section>
+  <footer class="row"><span>Brinno · Local camera</span><span id="footerStatus">OpenWrt</span></footer>
+</main>
+<dialog id="lightbox" aria-labelledby="shotTime">
+  <div class="row modalTop"><h2 id="shotTime">Photo</h2><button id="closeBtn" aria-label="Close photo"><svg><use href="#close"/></svg></button></div>
+  <div class="large"><img id="fullPhoto" alt="Camera snapshot" hidden><p id="imageNote" role="status"></p></div>
+  <div class="row modalBottom">
+    <div class="row steps">
+      <button id="prev" aria-label="Previous photo"><svg><use href="#left"/></svg></button>
+      <button id="next" aria-label="Next photo"><svg><use href="#right"/></svg></button>
+    </div>
+    <a class="primary" id="downloadBtn" download hidden><svg><use href="#download"/></svg>Download JPEG</a>
+  </div>
+</dialog>
+</body>
+</html>

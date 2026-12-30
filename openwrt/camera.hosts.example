@@ -1,0 +1,7 @@
+# Example IPv4 answers for the camera's local DNS resolver.
+# Replace the first four addresses with UDP_IP. Keep the last answer separate.
+192.168.20.1  000.wss.my.brinno.com
+192.168.20.1  8485.cs.my.brinno.com
+192.168.20.1  8485.csp.my.brinno.com
+192.168.20.1  phv-wss000.brinno.com
+12.133.84.152 phv.dnstest.rumbledev.com
