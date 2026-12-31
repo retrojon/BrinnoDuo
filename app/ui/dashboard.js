@@ -35,7 +35,7 @@ function node(tag, label, css) {
 }
 async function api(path, post=false) {
   const control = new AbortController();
-  const timer = setTimeout(()=>control.abort(), 5000);
+  const timer = setTimeout(()=>control.abort(), path==="index" ? 60000 : 5000);
   try {
     const response = await fetch('/api/'+path, {
       method: post ? 'POST' : 'GET', signal:control.signal, cache:'no-store',
