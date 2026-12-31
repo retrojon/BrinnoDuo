@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <title>Brinno DUO · ColorFlash</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+      background: #10151c; color: #f4f7fb; font: 16px/1.5 system-ui, sans-serif;
+    }
+    main { width: min(100%, 27rem); padding: 1.5rem; }
+    header { color: #85d9ff; font-size: .8rem; font-weight: 700; letter-spacing: .15em; }
+    h1 { margin: .2rem 0 .8rem; font-size: 2.2rem; }
+    p { color: #c4ceda; }
+    label { display: block; margin-top: 1.6rem; font-weight: 600; }
+    input, button { font: inherit; border-radius: .6rem; padding: .8rem 1rem; }
+    input { width: 100%; background: #060a10; border: 1px solid #647287; color: white; margin-top: .4rem; }
+    button { background: #85d9ff; color: #071822; font-weight: 700; cursor: pointer; border: none; }
+    button:focus-visible, input:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    #startBtn { width: 100%; }
+    .warning { color: #ffd195; font-size: .9rem; }
+    #status { color: #85d9ff; min-height: 1.5em; }
+    #session {
+      position: fixed; inset: 0; background: black; padding: 0 0 .6rem;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem;
+    }
+    #session[hidden] { display: none; }
+    #colorDisplay {
+      width: min(100%, 320px); flex: 1; max-height: 640px; background: black;
+      display: grid; place-items: center; font-size: min(45vw, 36vh); color: #aaa;
+    }
+    #stopBtn { color: white; background: #242932; min-width: 8rem; }
+  </style>
+</head>
+<body>
+  <main id="setup">
+    <header>BRINNO DUO</header>
+    <h1>ColorFlash</h1>
+    <p>Highlight your Wi-Fi network on the camera. Enter its password here.</p>
+    <form id="sender" autocomplete="off">
+      <label for="wifiPasskey">Wi-Fi password</label>
+      <input type="password" id="wifiPasskey" required autocomplete="off" autocapitalize="none" spellcheck="false">
+      <p>Tap Start, then press the camera’s main button. You have 7 seconds to place the lens over the countdown.</p>
+      <p class="warning">Rapid red and blue flashes. Keep the screen covered by the camera and avoid looking at the flashes.</p>
+      <button type="submit" id="startBtn">Start</button>
+    </form>
+    <p id="status" role="status"></p>
+  </main>
+  <section id="session" aria-label="Sending password" hidden>
+    <div id="colorDisplay" aria-hidden="true"></div>
+    <button id="stopBtn" type="button">Stop</button>
+  </section>
+  <script>
+    'use strict';
+    // Brinno DUO 2.10178.0, assets/public/4253.dec4af69a41e97ac.js:
+    // sendColorMessage() uses the JavaScript sender, with a raw 16-bit CRC.
+    function crc16(payload) {
+      let crc = 0xffff;
+      for (const char of payload) {
+        crc ^= char.charCodeAt(0) << 8;
+        for (let i = 0; i < 8; i++) {
+          crc = ((crc << 1) ^ ((crc & 0x8000) ? 0x1021 : 0)) & 0xffff;
+        }
+      }
+      return crc;
+    }
+
+    function encode(password) {
+      const payload = 'A\r\r\r\r' + password;
+      const message = '\n'.repeat(19) + '\x02' + payload + '\x1f';
+      const colors = [];
+      let previous = '#000000';
+      function append(value, width) {
+        for (let bit = 0; bit < width; bit++) {
+          const color = (value >> bit) & 1 ? '#0000ff' : '#ff0000';
+          // Black replaces a repeated color for one bit, without adding a gap.
+          previous = color === previous ? '#000000' : color;
+          colors.push(previous);
+        }
+      }
+      for (const char of message) append(char.charCodeAt(0), 7);
+      append(crc16(payload), 16);
+      return colors;
+    }
+
+    const setup = document.getElementById('setup');
+    const session = document.getElementById('session');
+    const password = document.getElementById('wifiPasskey');
+    const display = document.getElementById('colorDisplay');
+    const statusText = document.getElementById('status');
+    const stopButton = document.getElementById('stopBtn');
+    let active = null;
+
+    function finish(message) {
+      if (!active) return;
+      clearTimeout(active.timer);
+      active.lock?.release().catch(() => {});
+      active = null;
+      display.style.backgroundColor = '#000000';
+      display.textContent = '';
+      session.hidden = true;
+      setup.hidden = false;
+      statusText.textContent = message;
+      document.getElementById('startBtn').focus();
+    }
+
+    async function keepAwake(run) {
+      if (!navigator.wakeLock) return;
+      try {
+        const lock = await navigator.wakeLock.request('screen');
+        if (active === run) run.lock = lock;
+        else await lock.release();
+      } catch { /* Screen wake locks are optional on local files. */ }
+    }
+
+    function start(colors) {
+      const run = { timer: null, lock: null };
+      active = run;
+      setup.hidden = true;
+      session.hidden = false;
+      stopButton.focus();
+      keepAwake(run);
+
+      let seconds = 7;
+      let index = 0;
+      function next() {
+        if (active !== run) return;
+        if (seconds > 0) {
+          display.textContent = seconds--;
+          run.timer = setTimeout(next, 1000);
+          return;
+        }
+        if (index === colors.length) {
+          finish('Flashes complete. Check the camera for confirmation.');
+          return;
+        }
+        if (index === 0) display.textContent = '';
+        display.style.backgroundColor = colors[index++];
+        // In the app the last two CRC bits each stay visible for 450 ms.
+        run.timer = setTimeout(next, index >= colors.length - 1 ? 450 : 150);
+      }
+      next();
+    }
+
+    password.addEventListener('input', () => password.setCustomValidity(''));
+    document.getElementById('sender').addEventListener('submit', event => {
+      event.preventDefault();
+      if (active) return;
+      const value = password.value.trim();
+      if (!value || !/^[0-9a-zA-Z _!#;()-]{1,63}$/.test(password.value)) {
+        password.setCustomValidity('Use 1–63 letters A–Z, numbers, spaces or -_!#;() as supported by the Brinno app.');
+        password.reportValidity();
+        return;
+      }
+      start(encode(value));
+    });
+    stopButton.addEventListener('click', () => finish('Stopped.'));
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') finish('Stopped.');
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) finish('Screen hidden. Tap Start to send again.');
+    });
+    window.addEventListener('pagehide', () => {
+      finish('Stopped.');
+      password.value = '';
+    });
+  </script>
+</body>
+</html>
