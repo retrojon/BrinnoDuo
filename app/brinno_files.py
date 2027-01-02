@@ -112,7 +112,7 @@ def previous_records(compare):
     yield None
 
 
-def store_index(compare=False):
+def store_index(compare=False, burst=None):
     # A clock correction can insert a burst before the highest timestamp.
     # Match the existing records in order, retaining only one old name.
     old = previous_records(compare)
@@ -133,6 +133,11 @@ def store_index(compare=False):
                     if name == before:
                         before = next(old)
                     else:
+                        if burst is not None and name[:15] >= added[:15]:
+                            if name[:15] > added[:15]:
+                                del burst[:]
+                            if name not in burst:
+                                burst.append(name)  # at most eight suffixes
                         added = max(added, name)
                 buf.append(name + "\n")
                 count += 1
@@ -142,7 +147,8 @@ def store_index(compare=False):
                     buf = []
         if buf and out.write("".join(buf)) != 17 * len(buf):
             raise OSError(28)
-    # Deletions or reordering invalidate the insertion comparison.
+    # Reordering invalidates the insertion comparison, not the burst itself.
+    # The caller will only accept frames strictly above its previous maximum.
     if before is not None:
         added = None
     os.rename(DEST + ".part", DEST)
@@ -246,7 +252,7 @@ class FileMonitor(base.Monitor):
         self.windows = []
         self.previous_tag = None
         self.knock = None
-        self.pending_photo = None
+        self.pending_photo = []
         self.last_auto = None
         self.newest = ""
         self.photos = 0
@@ -300,13 +306,21 @@ class FileMonitor(base.Monitor):
                 os.rename(RAW, j.dest)
             print("[SD] saved JPEG", j.path, j.size)
         else:
-            newest, self.photos, self.days, added = store_index(j.auto)
+            burst = []
+            newest, self.photos, self.days, added = store_index(j.auto, burst)
             self.index_version += 1
             if j.auto:
                 if added is None:
                     added = newest if newest > self.newest else ""
+                    burst = [n for n in burst if n > self.newest and n[:15] == newest[:15]]
+                    print("[AUTO] index order changed; newer frames:", len(burst))
                 if added:
-                    self.pending_photo = added
+                    burst.sort()
+                    # Sample early, middle and later shots. Never invent a path.
+                    if len(burst) > 3:
+                        burst = [burst[i] for i in range(0, min(len(burst), 5), 2)]
+                    self.pending_photo = burst or [added]
+                    print("[AUTO] selected", self.pending_photo)
             self.newest = newest
             print("[SD] saved index", self.photos, self.days)
         j.saved = True
@@ -375,13 +389,20 @@ class FileMonitor(base.Monitor):
         super().on_packet(udp, data, addr, now, local)
         if (p and not base.OBSERVE and receiver and receiver.cam_id == CAM
                 and receiver.events != before):
+            if self.knock is None and getattr(self, "bot", None):
+                try:
+                    self.bot.alert(receiver)
+                except Exception:
+                    print("[TG] early alert unavailable")
             self.knock = now
             print("[AUTO] knock report", receiver.seq, "waiting for burst")
         if not p or base.OBSERVE or len(data) != 217 or data[184:196] != CAM or j:
             return
         if self.pending_photo:
-            path = self.pending_photo
-            self.pending_photo = None
+            if config.MAX_KNOCKS and self.dashboard.knocks >= config.MAX_KNOCKS:
+                self.pending_photo = []
+                return
+            path = self.pending_photo.pop(0)
             self.start_sd(udp, p, now, local, path, auto=True)
         elif (self.knock is not None and base.elapsed(now, self.knock) >= 4000
               and (self.last_auto is None or base.elapsed(now, self.last_auto) >= 15000)):

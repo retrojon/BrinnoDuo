@@ -41,10 +41,19 @@ def run(state):
     print("Testing Telegram locally: simulated 429 and delivery; no bot requests.")
     now = time.ticks_ms()
     first = state.bot
-    assert len(first.queue) == 2
+    assert len(first.alerts) == 2 and len(first.queue) == 4
+    for i in (1, 2):
+        first.step(state, now)
+        method, fields, path = first.api.requested
+        assert method == "sendMessage" and not path and fields["chat_id"] == Example.TG_USER
+        assert "Report #%d" % i in fields["text"] and "66%" in fields["text"]
+        first.complete(state, now, 200, {})
+        now = time.ticks_add(now, 1200)
+    assert not fake().alerts
+    print("PASS: priority Telegram alerts, deduplication and restart")
     name = first.queue[0][0]
     first.enqueue(state, name)
-    assert len(first.queue) == 2
+    assert len(first.queue) == 4
     first.step(state, now)
     method, fields, path = first.api.requested
     assert method == "sendPhoto" and fields["chat_id"] == Example.TG_USER
@@ -57,7 +66,7 @@ def run(state):
     restored.complete(state, now, 200, {})
     restored = fake()
     restored.enqueue(state, name)
-    assert len(restored.queue) == 1 and name in restored.sent
+    assert len(restored.queue) == 3 and name in restored.sent
     print("PASS: automatic Telegram queue, rate limit, restart, duplicate suppression")
     owner = Example.TG_USER
     for i, (user, chat, kind) in enumerate(((1, owner, "private"), (owner, 1, "private"),
@@ -66,7 +75,7 @@ def run(state):
                    "text": "/latest", "date": int(time.time())}
         restored.update({"message": message, "update_id": i}, state, now)
         assert bool(restored.reply) == (i == 3)
-    assert restored.reply[1].endswith("210000H.jpg")
+    assert restored.reply[1].endswith("210000E.jpg")
     assert fake().offset == 4
     assert restored.command("/photo ../../etc", state, now)[1] == ""
     assert restored.command("/photo " + name, state, now)[1] == path

@@ -48,6 +48,7 @@ class Bot:
         self.file = config.ROOT + ("console-" if console else "telegram-") + sd.CAM.decode() + ".json"
         self.bot_id = s.TG_TOKEN.split(":")[0]
         self.queue, self.sent, self.offset = [], [], 0
+        self.alerts = []
         self.active = self.reply = self.operation = self.scan = None
         self.retry = self.pause = self.last_read = None
         self.failures = 0
@@ -71,17 +72,39 @@ class Bot:
                 or any(not dashboard.photo_id(n) or not isinstance(p, str) or len(p) > 8
                        for n, p in d["queue"])):
             raise ValueError("Invalid Telegram queue")
+        alerts = d.get("alerts", [])
+        if (not isinstance(alerts, list) or len(alerts) > 8 or
+                any(len(a) != 4 or any(type(v) is not int for v in a[:3])
+                    or not isinstance(a[3], str) or len(a[3]) > 8 for a in alerts)):
+            raise ValueError("Invalid Telegram alerts")
+        self.alerts = alerts
         self.queue, self.sent, self.offset = d["queue"], d["sent"], d["offset"]
 
     def save(self):
         self.dirty = True
         data = json.dumps({"owner": self.owner, "bot": self.bot_id, "offset": self.offset,
-                           "queue": self.queue, "sent": self.sent}).encode()
+                           "queue": self.queue, "sent": self.sent, "alerts": self.alerts}).encode()
         with open(self.file + ".part", "wb") as f:
             if f.write(data) != len(data):
                 raise OSError(28)
         os.rename(self.file + ".part", self.file)
         self.dirty = False
+
+    def alert(self, receiver):
+        if len(self.alerts) >= 8:
+            self.alerts.pop(1)
+            print("[TG] skipped oldest waiting alert")
+        self.alerts.append([int(time.time()), receiver.seq, receiver.reported, receiver.power])
+        self.wake()
+
+    def alert_text(self):
+        when, seq, size, battery = self.alerts[0]
+        stamp = "%04d-%02d-%02d %02d:%02d:%02d UTC" % time.gmtime(when)[:6]
+        text = ("KNOCK · %s\n%s\nReport #%d · %d bytes reported\nBattery: %s" %
+                (self.s.TG_NAME, stamp, seq, size, battery))
+        if self.s.TG_LINK:
+            text += "\n" + self.s.TG_LINK
+        return text
 
     def enqueue(self, state, name):
         if name in self.sent or any(n == name for n, _ in self.queue):
@@ -91,6 +114,9 @@ class Bot:
             self.queue.pop(1)
             print("[TG] queue full; skipped oldest waiting notification")
         self.queue.append([name, power(state)])
+        self.wake()
+
+    def wake(self):
         if self.active == "poll":
             self.api.cancel()
         try:
@@ -100,7 +126,8 @@ class Bot:
             print("[TG] queue write failed; will retry")
 
     def summary(self):
-        return self.status + (" (%d queued)" % len(self.queue) if self.queue else "")
+        count = len(self.alerts) + len(self.queue)
+        return self.status + (" (%d queued)" % count if count else "")
 
     def photo(self, name, battery=None):
         if not name or not dashboard.photo_id(name):
@@ -124,9 +151,9 @@ class Bot:
             return HELP, ""
         if cmd == "/status":
             age = max(0, int(time.time()) - state.last_rx) if state.last_rx else None
-            return ("%s\nBattery: %s\nLast contact: %s\n%d knocks · %d queued" %
+            return ("%s\nBattery: %s\nLast contact: %s\n%d knock photos · %d queued" %
                     (self.s.TG_NAME, power(state), "unknown" if age is None else "%ds ago" % age,
-                     d.knocks, len(self.queue))), ""
+                     d.knocks, len(self.queue) + len(self.alerts))), ""
         if cmd in ("/latest", "/photo"):
             if cmd == "/photo" and len(args) == 2:
                 return self.photo(args[1])
@@ -134,7 +161,7 @@ class Bot:
                 return "Usage: /photo YYYYMMDD-HHMMSSH", ""
             return self.photo(d.recent[0]) if d.recent else ("No knocks saved yet.", "")
         if cmd == "/knocks":
-            return ("%d archived knocks\n" % d.knocks + "\n".join(d.recent)), ""
+            return ("%d archived knock photos\n" % d.knocks + "\n".join(d.recent)), ""
         if cmd == "/today":
             self.date = "%04d%02d%02d" % time.gmtime()[:3]
             self.scan = dashboard.names(sd.ARCHIVE)
@@ -189,7 +216,7 @@ class Bot:
                     name = next(self.scan)
                 except StopIteration:
                     self.scan = None
-                    self.reply = ("%s UTC (camera filenames): %d knocks\n%s" %
+                    self.reply = ("%s UTC (camera filenames): %d knock photos\n%s" %
                                   (self.date, self.count, "\n".join(self.recent)), "")
                     break
                 if name.startswith(self.date):
@@ -222,6 +249,10 @@ class Bot:
             if kind == "poll":
                 if data:
                     self.update(data[0], state, now)
+            elif kind == "alert":
+                self.alerts.pop(0)
+                self.save()
+                print("[TG] knock alert delivered")
             elif kind == "knock":
                 name = self.queue.pop(0)[0]
                 self.sent = [name] + self.sent[:31]
@@ -232,7 +263,10 @@ class Bot:
         elif kind != "poll" and code in (400, 413, tg.FILE_ERROR):
             self.status = "Delivery failed (%s)" % code
             print("[TG]", self.status)
-            if kind == "knock":
+            if kind == "alert":
+                self.alerts.pop(0)
+                self.save()
+            elif kind == "knock":
                 self.queue.pop(0)
                 self.save()
             else:
@@ -259,9 +293,15 @@ class Bot:
         if self.pause is not None and time.ticks_diff(now, self.pause) < 0:
             return
         self.pause = None
-        if self.queue or self.reply:
-            kind = "knock" if self.queue else "reply"
-            text, path = self.photo(*self.queue[0]) if self.queue else self.reply
+        if self.alerts or self.queue or self.reply:
+            if self.alerts:
+                kind, text, path = "alert", self.alert_text(), ""
+            elif self.queue:
+                kind = "knock"
+                text, path = self.photo(*self.queue[0])
+            else:
+                kind = "reply"
+                text, path = self.reply
             if path:
                 rc = self.api.request("sendPhoto", {"chat_id": self.owner, "caption": text}, path)
             else:

@@ -48,11 +48,12 @@ flowchart TD
     Poll --> Init[Send REG30, TIME33, ACK26]
     Init --> Idle[Standby]
     Idle -->|Repeat Status217| Idle
-    Idle -->|Possible knock| Wait[Settle, then wait for poll]
+    Idle -->|Possible knock| Wait[Queue optional alert, settle, wait for poll]
     Wait --> List[LIST160]
     List -->|No new frame| Idle
     List -->|New path, next poll| Save[JPEG42, validate and archive]
-    Save --> Idle
+    Save -->|Another selected frame, next poll| Save
+    Save -->|Finished| Idle
     Idle -->|Manual job, next poll| SD[LIST160 or JPEG42]
     SD --> Idle
     Idle -->|Viewer, next poll| Live[LIVE30 and JPEG frames]
@@ -288,20 +289,26 @@ other stimuli and firmware variants may produce the same signal.
 
 **Server policy:**
 
-1. Deduplicate reports. Wait at least four seconds after the last distinct
-   possible event so the camera can finish writing a burst.
+1. Deduplicate reports. With Telegram enabled, queue a text alert on the
+   first possible event while no directory read is pending for a knock.
+   Further reports during the settling period reset the timer. Wait at
+   least four seconds after the last distinct event.
 2. On an eligible Status217, request the directory. Space automatic directory
    requests by at least 15 seconds. Close events can share one read.
-3. Walk the previous index in order while streaming the new index. If every
-   old name remains in order, take the greatest **added** path. This finds
-   an inserted `090305H` even if `100000H` already exists after a clock
-   correction. An unchanged index queues nothing.
-4. If old names disappeared or moved, fall back to a strictly increased
-   maximum path. With no previous index, the greatest existing path may win.
-   A reused path, simultaneous deletion and clock rollback, or a card swap
-   can defeat this approach.
-5. At the next poll, request the selected JPEG, validate it and save the
-   archive plus a replaceable latest copy. The overview tracks save order
+3. Walk the previous index in order while streaming the new index. Keep
+   at most eight distinct added paths for the greatest added timestamp.
+   This finds an inserted `090305` burst even if `100000` already exists
+   after a clock correction. An unchanged index queues no photos.
+4. If old names disappeared or moved, require a strictly increased maximum
+   path. Keep only frames from the newest timestamp whose paths exceed the
+   old maximum. A reused path, simultaneous deletion and clock rollback,
+   or a card swap can defeat this approach. Without a baseline, an existing
+   burst may be selected.
+5. Sort the candidate paths by suffix. Take all if there are at most three;
+   otherwise take positions 1, 3 and 5 when present. A complete A–H set
+   yields A, C and E. Each frame uses its own JPEG42 on a subsequent poll.
+   Validate each JPEG, save it in the archive, queue the optional Telegram
+   photo and update the replaceable latest copy. The overview tracks save order
    and reconstructs it from file modification times on restart. The gallery
    retains camera-time ordering. A failed fetch can be retried from the SD tab.
 

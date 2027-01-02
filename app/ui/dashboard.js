@@ -173,7 +173,7 @@ function recent(ids) {
 }
 function renderAlbum(more=false) {
   const ids = album.filter(id=>id.startsWith($('galleryDay').value));
-  text('galleryNote',`${count(ids.length,'saved knock')} · By camera time, newest first`);
+  text('galleryNote',`${count(ids.length,'knock photo')} · By camera time, newest first`);
   if (!more) {
     $('photos').replaceChildren();
     visibleKnocks = 0;

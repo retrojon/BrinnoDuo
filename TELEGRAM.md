@@ -2,8 +2,9 @@
 
 [Overview](README.md) · [Pair a bot](#connect-a-private-chat) · [Commands](#command-reference) · [Troubleshooting](#troubleshooting) · [Native build](#native-build)
 
-Use a dedicated bot. Telegram receives your messages and any photos you choose
-to send. Bot chats are **not end-to-end encrypted**. Keep your token private,
+Use a dedicated bot. When enabled, Telegram receives your commands, knock
+reports and up to three automatically saved photos per burst. Bot chats
+are **not end-to-end encrypted**. Keep your token private,
 including in logs, backups and shell history. Never put it in the template,
 a URL in the browser or a chat with anyone else.
 
@@ -56,8 +57,9 @@ enforced. The tests need 76 MiB of free disk space.
    `sh run.sh serve`. Only one process may listen for the camera or poll a
    given bot. Do not point two servers at the same data directory.
 6. Verify the dashboard shows Telegram connected. Refresh the SD index once
-   if the directory is new. Knock, wait for `[SD] saved JPEG` and
-   `[TG] knock delivered`, and compare the picture with `/latest`.
+   if the directory is new. Knock and look for `[TG] knock alert delivered`.
+   Each saved photo should then log `[SD] saved JPEG` followed by
+   `[TG] knock delivered`. Compare the last picture with `/latest`.
    A fresh R5 directory has its own archive. If upgrading, follow the
    [migration instructions](SETUP.md#upgrade-and-rollback) before starting R5.
 
@@ -94,11 +96,11 @@ a camera read directly from chat.
 | Send | Example response | Source or limit |
 | --- | --- | --- |
 | `/help`, `/commands`, `/start` | `/status  Camera and battery` … | Lists the available commands. |
-| `/status` | Front door · Battery: 78% · Last contact: 1s ago · 8 knocks · 0 queued | Last report and local queue. |
+| `/status` | Front door · Battery: 78% · Last contact: 1s ago · 8 knock photos · 0 queued | Last report and local queue. |
 | `/latest` or `/photo` | JPEG · `Camera time: 2026-05-17 16:24:18 H` | Most recently archived knock by save order. |
 | `/photo 20260517-162418B` | JPEG · `Camera time: 2026-05-17 16:24:18 B` | Exact local archive or SD cache ID. |
-| `/knocks` | `8 archived knocks` · `20260517-162418H` · `20260517-143709H` · `20260517-085621H` | Up to three IDs in save order. |
-| `/today` | `20260517 UTC (camera filenames): 3 knocks` … | Up to five latest filenames matching today’s UTC date. |
+| `/knocks` | `8 archived knock photos` · `20260517-162418H` · `20260517-143709H` · `20260517-085621H` | Up to three IDs in save order. |
+| `/today` | `20260517 UTC (camera filenames): 3 knock photos` … | Up to five latest filenames matching today’s UTC date. |
 | `/sd` | `Cached SD: 512 photos, 8 dates` · `Newest by camera time: 20260517-162418H` | Last saved index, even if the camera is asleep. |
 | `/storage` | `2840 MiB free on router storage` | Free space on the router volume containing `app/data/`. |
 | `/live` | `Open the dashboard and tap Start live view:` followed by the configured URL | With an empty `TG_LINK` the reply is `Dashboard link disabled.` |
@@ -122,12 +124,22 @@ Use the camera timestamp, even if it differs from the dashboard clock.
 
 ### Example notification
 
-After a successful automatic save, the bot sends a JPEG with a caption like
-this. The last line only appears when `TG_LINK` is set.
+The router queues a short text as soon as it detects a possible knock:
+
+```text
+KNOCK · Front door
+2026-05-17 16:24:20 UTC
+Report #12 · 0 bytes reported
+Battery: 78%
+```
+
+The byte count comes from the camera report. It can be zero before any
+photos arrive. After the SD scan, each saved JPEG gets a separate caption
+using the camera clock. `TG_LINK`, if set, appears on both text and photos.
 
 ```text
 Front door · Knock
-Camera time: 2026-05-17 16:24:18 H
+Camera time: 2026-05-17 16:24:18 A
 Battery: 78%
 http://192.168.1.1:8765/
 ```
@@ -137,12 +149,17 @@ line. It does not add a knock to the archive.
 
 ## Delivery and limitations
 
-Only a completed automatic archive save queues an alert. Captions include
-camera time and battery at save time. Manual SD downloads stay local until
-requested. `app/data/telegram-<ID>.json` stores a maximum of 16 pending
-references, 32 recently delivered IDs and a command offset. A full queue
-preserves its head and drops the oldest other waiting notification. No
-archive file is deleted. Reused camera filenames can suppress a new alert
+Text alerts take priority over waiting photos and command replies. A
+transfer already in progress, a retry delay or a rate limit can delay the
+alert. The SD scan can take over a minute on a large card. A report can
+produce a text alone if the router finds no new photos or cannot save them.
+Manual SD downloads stay local until requested.
+
+`app/data/telegram-<ID>.json` holds up to eight pending text alerts, 16
+pending photo references, 32 recently delivered photo IDs and a command
+offset. Older state files load with an empty text queue. Each full queue
+preserves its head and drops the oldest other waiting item. No
+archive file is deleted. Reused camera filenames can suppress a photo upload
 or replace a queued image. State is replaced by rename. A crash or lost
 reply after an upload can cause a duplicate. A storage failure can lose a
 pending alert. Changing bot or owner requires moving the old state file aside

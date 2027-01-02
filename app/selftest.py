@@ -201,6 +201,8 @@ def run():
     state = live.Live()
     state.bot = tg_test.fake()
     feed(poll)
+    state.bot.step(state, now)
+    assert state.bot.active == "poll"
     for n, clock in enumerate((235959, 210000)):
         now = time.ticks_add(now, 16000)
         shake = bytearray(148)
@@ -208,6 +210,15 @@ def run():
         feed(shake)
         feed(shake)
         assert state.receivers[ip].events == n+1
+        assert len(state.bot.alerts) == n+1 and not state.job
+        if not n:
+            assert state.bot.api.cancelled
+            state.bot.complete(state, now, tg_test.tg_api.CANCELLED, None)
+            state.bot.step(state, now)
+            assert state.bot.active == "alert"
+            assert "Report #1" in state.bot.api.requested[1]["text"]
+            state.bot.complete(state, now, 429, 9)
+            state.bot = tg_test.fake()
         now = time.ticks_add(now, 3999)
         feed(poll)
         assert not state.job
@@ -217,23 +228,45 @@ def run():
         tag = state.job.tag
         listing = b"20250101/\x00235959H\x00"
         if n:
-            listing += b"210000A\x00210000H\x00"
+            for suffix in "ABCDEFGH":
+                listing += ("210000" + suffix + "\x00").encode()
         feed(packet(tag, 1, 1, 0, listing))
         feed(packet(tag, 2, 1, 65535, struct.pack("<3I", len(listing), 0, 0)))
-        feed(poll)
-        assert len(sink.last) == 42 and b.word(sink.last, 8) == clock << 5
-        assert b.word(sink.last, 12) == 128
-        tag = state.job.tag
-        feed(packet(tag, 3, 2, 0, body[:448]))
-        feed(packet(tag, 4, 2, 1, body[448:]))
-        feed(packet(tag, 5, 2, 65535, struct.pack("<3I", 512, 20250101, (clock << 5) + 7)))
-        assert state.dashboard.knocks == n+1
-        assert state.dashboard.recent[0] == "20250101-%dH" % clock
-    assert state.dashboard.recent == ["20250101-210000H", "20250101-235959H"]
+        for suffix in ("ACE" if n else "H"):
+            index = ord(suffix) - 65
+            feed(poll)
+            assert len(sink.last) == 42 and b.word(sink.last, 8) == clock << 5
+            assert b.word(sink.last, 12) == 1 << index
+            tag = state.job.tag
+            feed(packet(tag, 3, 2, 0, body[:448]))
+            feed(packet(tag, 4, 2, 1, body[448:]))
+            feed(packet(tag, 5, 2, 65535, struct.pack("<3I", 512, 20250101, (clock << 5) + index)))
+            assert state.dashboard.recent[0] == "20250101-%d%s" % (clock, suffix)
+        assert not state.sd_pending
+    assert state.dashboard.knocks == 4
+    assert state.dashboard.recent == ["20250101-210000" + x for x in "ECA"]
     with open(sd.PHOTO, "rb") as src:
         assert src.read() == body
     print("PASS: automatic knock, four-second wait and latest save after clock rollback")
     tg_test.run(state)
+    # Rollover or changes in directory order invalidate a simple insertion
+    # diff. Preserve the newest burst even if its letters arrive out of order.
+    class Listing:
+        auto = True
+        photo = None
+    raw = b"20250102/\x00"
+    for suffix in "HGFEDCBA":
+        raw += ("010101" + suffix + "\x00").encode()
+    with open(sd.RAW, "wb") as f:
+        f.write(raw)
+    state.complete(Listing())
+    assert state.pending_photo == ["20250102/010101" + x for x in "ACE"]
+    state.pending_photo = []
+    with open(sd.RAW, "wb") as f:
+        f.write(b"20250102/\x00010101H\x00")
+    state.complete(Listing())
+    assert not state.pending_photo
+    print("PASS: rollover keeps A/C/E and ignores stale frames")
     gc.collect()
     print("Heap remaining after GC:", gc.mem_free())
     if online:
@@ -245,7 +278,8 @@ try:
 finally:
     tg_test.cleanup()
     for path in (sd.RAW, sd.DEST, sd.DEST + ".part", sd.CACHE + "20250102-090305H.jpg",
-                 sd.PHOTO, sd.PHOTO + ".part", sd.ARCHIVE + "20250101-210000H.jpg",
+                 sd.PHOTO, sd.PHOTO + ".part", sd.ARCHIVE + "20250101-210000A.jpg",
+                 sd.ARCHIVE + "20250101-210000C.jpg", sd.ARCHIVE + "20250101-210000E.jpg",
                  sd.ARCHIVE + "20250101-235959H.jpg"):
         sd.discard(path)
     for folder in (sd.CACHE, sd.ARCHIVE, config.ROOT):

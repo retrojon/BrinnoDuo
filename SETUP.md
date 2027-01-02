@@ -115,10 +115,12 @@ binds **UDP 2049, 2404 and 2669**. All five must be free on `UDP_IP`.
 
 ## Photos, storage and limits
 
-- **Knocks:** a possible event triggers a directory read after a four-second
-  settling period. The server retrieves one newly added frame, even if the
-  camera clock moved backwards. Nearby knocks can merge. Without a prior
-  index, the first event can select an existing photo.
+- **Knocks:** Telegram can send a text alert before SD access begins. After
+  at least four seconds, the router waits for a camera poll to read the
+  directory. It retrieves up to three frames from one burst (A, C and E
+  for a complete new burst). Each extra transfer uses storage and can
+  increase battery use. Nearby knocks can merge. Without a prior index,
+  the first event can select existing photos.
 - **SD card:** browse the saved index without waking the camera. Refresh
   explicitly to see changes. Select a frame to fetch it; the browser can
   reopen saved photos while the camera is offline. Camera filenames retain
@@ -136,7 +138,7 @@ All runtime files are under `app/data/`:
 | `sd-<ID>.txt` | Cached index, one path per line. |
 | `sd-cache/` | Manual JPEG downloads, separate from knocks. |
 | `received/` | Diagnostic ring of up to 12 unsolicited images per source IP. |
-| `telegram-<ID>.json`, `console-<ID>.json` | Private bot state including owner, pending notification IDs and command offset. |
+| `telegram-<ID>.json`, `console-<ID>.json` | Private bot state including owner, pending text alerts, photo references and command offset. |
 | `*.part` | Temporary transfers. |
 
 New reads require **76 MiB** free (64 MiB reserve plus 12 MiB working space).
@@ -178,7 +180,7 @@ before enabling boot startup. For bind errors or boot issues, see
 | Browser shows 400 or 403 | Use `http://<HTTP_IP>:8765/`. Check the source logged by the router, especially across a VPN. |
 | Dashboard works, camera waits | `/health` tests HTTP only. Check `/traffic`, DNS, `CAMERA_ID`, translated source IP, and the discovery and session ports. |
 | Address already in use | Stop preview or the previous instance on this address. Check for another UDP listener, including NFS on 2049. |
-| Missing knock photo | Wait for subsequent camera polls. Inspect `[AUTO]` and `[SD]` logs, disk free space and the SD index. Refresh and fetch the frame manually if needed. |
+| Alert but no photo yet | A large directory scan may take over a minute. Check `[AUTO] selected`, `[SD] saved JPEG` and `[TG] knock delivered` in order. Wait for automatic reads to finish before refreshing manually. Check free space and the saved index if no new frame appeared. |
 | Live view fails or SD is busy | Close other viewers, wait for pending SD work and retry. A normal live disconnect sends `STOP8`. |
 
 ## Measure memory on your router

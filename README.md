@@ -1,9 +1,10 @@
 # Brinno on OpenWrt
 
 Run a local photo archive and live viewer for a Brinno door camera on an
-OpenWrt router. When someone knocks, the router checks the camera’s SD card
-for a new photo and saves it to persistent storage. You can close the browser
-and still receive the photo in a private Telegram chat if you enable the bot.
+OpenWrt router. When the camera reports a possible knock, the router can
+send a **KNOCK** message to your private Telegram chat straight away.
+It then checks the SD card and archives up to three photos, even with the
+browser closed. With Telegram enabled, each saved photo follows in the chat.
 
 **R5** · [Install on OpenWrt](SETUP.md) · [Run as a service](SERVICE.md) · [Set up Telegram](TELEGRAM.md) · [UDP protocol](PROTOCOL.md) · [Test results](#tested-on-openwrt)
 
@@ -69,16 +70,18 @@ To close SSH and start Brinno at boot, [switch to the OpenWrt service](SERVICE.m
 
 1. The camera contacts the router. In standby the server responds to camera
    traffic without periodically waking the camera to list the SD card.
-2. After a possible knock, the server waits four seconds for the burst to
-   finish. On a subsequent camera poll it requests the directory and compares
-   it with the saved index. This can detect a new frame even after a camera
-   clock rollback.
-3. The router downloads one selected JPEG, validates it and saves it in
-   `app/data/knocks/`. Manual SD downloads go to `app/data/sd-cache/`.
-4. If enabled, Telegram queues the saved photo and streams it from disk.
-   A temporary network failure leaves the local archive available.
+2. If Telegram is enabled, the first report queues a text alert with the
+   router's UTC time, report number, reported bytes and battery reading.
+3. The router gives the camera at least four seconds to finish the burst.
+   On a subsequent camera poll it requests the SD directory and compares
+   it with the saved index. Large cards can take over a minute to scan.
+4. For a complete new A–H burst, the router requests **A, C and E** on
+   successive camera polls. It validates each JPEG, saves it in
+   `app/data/knocks/` and queues it for Telegram if enabled. Manual SD
+   downloads go to `app/data/sd-cache/`.
 
-Nearby knocks can merge. The overview follows **save order**; the gallery
+Nearby knocks can merge. Counts refer to saved photos, so one visit can
+add three entries. The overview follows **save order**; the gallery
 uses **camera time**. The [storage guide](SETUP.md#photos-storage-and-limits)
 explains retention, duplicate filenames and backup considerations.
 
@@ -86,13 +89,13 @@ explains retention, duplicate filenames and backup considerations.
 
 The bot accepts commands from one configured user in that user’s private
 chat. It uses outbound HTTPS long polling. Bot chats are **not end-to-end
-encrypted**. Enabling notifications shares new knock photos with Telegram.
+encrypted**. Enabling notifications shares event details and new knock photos with Telegram.
 
 | Send in Telegram | Example reply or action |
 | --- | --- |
-| `/status` | Front door · Battery: 78% · Last contact: 1s ago · 8 knocks · 0 queued |
+| `/status` | Front door · Battery: 78% · Last contact: 1s ago · 8 knock photos · 0 queued |
 | `/latest` or `/photo` | Sends the latest archived JPEG with its camera timestamp. |
-| `/knocks` | 8 archived knocks, followed by the three latest IDs, including `20260517-162418H`. |
+| `/knocks` | 8 archived knock photos, followed by the three latest IDs, including `20260517-162418H`. |
 | `/photo 20260517-162418B` | Sends the locally saved **B** frame from the 16:24:18 burst shown above. |
 | `/sd` | Cached SD: 512 photos, 8 dates · Newest by camera time: `20260517-162418H` |
 | `/live` | Shares the optional dashboard link. Tap **Start live view** in the browser. |
@@ -111,6 +114,7 @@ and USB-backed storage. The design target is **2,560 KiB peak process RSS**.
 | Standalone Telegram command session | 1,592 KiB |
 | R5 self-test: 64 synthetic 96 KiB frames and three verified HTTPS requests | 1,844 KiB |
 | R5 camera service after registration and Telegram command testing | 1,844 KiB |
+| Physical knock, SD scan and three Telegram photo uploads | 2,036 KiB |
 
 These are separate process measurements. The service reading is the
 high-water mark at the time it was sampled. Memory use can rise under other
@@ -121,10 +125,12 @@ After a manual `procd` start on the router, camera check-ins resumed and
 Telegram connected. Boot startup and crash recovery passed in an emulated
 OpenWrt 25.12.2 system. A cold boot with USB storage still needs a hardware test.
 
-The automatic notification path was tested with simulated knocks and a
-local HTTPS test server. A physical knock through to Telegram, peak memory
-during simultaneous live streaming and uploads, and long-term battery life
-still need hardware verification.
+In one physical test with more than 41,000 photos, Telegram accepted the
+alert in the same second as the camera report. The directory scan took
+79 seconds. Telegram accepted A, C and E at 89, 98 and 106 seconds after
+the report. These are API timings; phone delivery can vary. Peak memory
+during simultaneous live streaming and uploads and long-term battery life
+remain untested.
 
 For diagnostic counters, open **Diagnostics** in the dashboard. For packet
 layouts and replay coverage, see [PROTOCOL.md](PROTOCOL.md).
